@@ -1,0 +1,37 @@
+﻿<div class="top-row ps-3 navbar navbar-dark sidebar-header-gradient">
+    <div class="container-fluid d-flex align-items-center justify-content-between">
+        <a class="navbar-brand fw-semibold" href="">
+            <span class="oi oi-globe me-1"></span> AdventureWorks
+        </a>
+        <button title="Menú" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="sidebar-body @(collapseNavMenu?"collapse":"")">
+    <nav class="nav flex-column px-2 py-2 nav-menu">
+        <div class="nav-section">General</div>
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All"><span class="oi oi-home me-2"></span><span>Inicio</span></NavLink>
+
+        <div class="nav-section">Sales</div>
+        <NavLink class="nav-link" href="products"><span class="oi oi-box me-2"></span><span>Productos</span></NavLink>
+        <NavLink class="nav-link" href="customers"><span class="oi oi-people me-2"></span><span>Clientes</span></NavLink>
+        <NavLink class="nav-link" href="salesorders"><span class="oi oi-spreadsheet me-2"></span><span>Órdenes de Venta</span></NavLink>
+
+        <div class="nav-section">Human Resources</div>
+        <NavLink class="nav-link" href="employees"><span class="oi oi-person me-2"></span><span>Empleados</span></NavLink>
+        <NavLink class="nav-link" href="departments"><span class="oi oi-briefcase me-2"></span><span>Departamentos</span></NavLink>
+
+        <div class="nav-section">Production</div>
+        <NavLink class="nav-link" href="workorders"><span class="oi oi-wrench me-2"></span><span>Órdenes Trabajo</span></NavLink>
+
+        <div class="nav-section">Reports</div>
+        <NavLink class="nav-link" href="reports"><span class="oi oi-bar-chart me-2"></span><span>Reportes</span></NavLink>
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+}

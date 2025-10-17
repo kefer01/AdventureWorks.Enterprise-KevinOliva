@@ -1,0 +1,40 @@
+@namespace AdventureWorks.Enterprise.WebApp.Shared
+@inject IToastService ToastService
+
+<div class="toast-wrapper position-fixed top-0 end-0 p-3" style="z-index:2000;">
+@foreach (var t in ToastService.Messages)
+{
+    <div class="toast show mb-2 text-white bg-@LevelCss(t.Level)" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                <strong>@t.Title:</strong> @t.Message
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close" @onclick="(()=>Dismiss(t.Id))"></button>
+        </div>
+    </div>
+}
+</div>
+
+@code {
+    protected override void OnInitialized() => ToastService.OnChanged += OnToastsChanged;
+
+    private void OnToastsChanged()
+    {
+        // Marshal al dispatcher principal para evitar InvalidOperationException
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string LevelCss(ToastLevel level) => level switch
+    {
+        ToastLevel.Success => "success",
+        ToastLevel.Warning => "warning",
+        ToastLevel.Error => "danger",
+        _ => "info"
+    };
+    private void Dismiss(Guid id) { }
+
+    public void Dispose()
+    {
+        ToastService.OnChanged -= OnToastsChanged;
+    }
+}

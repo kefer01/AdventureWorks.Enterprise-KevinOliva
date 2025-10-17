@@ -1,0 +1,606 @@
+@page "/salesorders"
+@using Microsoft.AspNetCore.Components.Forms
+@inject ISalesOrdersService SalesOrdersService
+@inject IToastService ToastService
+
+<h3 class="mb-3 d-flex justify-content-between align-items-center">
+    <span><span class="oi oi-spreadsheet text-primary"></span> Órdenes de Venta</span>
+    <button class="btn btn-success btn-sm" @onclick="NewOrder"><span class="oi oi-plus"></span> Nueva</button>
+</h3>
+
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>ID</th><th>Fecha</th><th>Cliente</th><th>Subtotal</th><th>Total</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (_loading)
+        {
+            <tr><td colspan="6"><span class="spinner-border spinner-border-sm"></span> Cargando...</td></tr>
+        }
+        else if (_orders == null || !_orders.Any())
+        {
+            <tr><td colspan="6">Sin datos</td></tr>
+        }
+        else
+        {
+            @foreach (var o in _orders)
+            {
+                <tr class="@(o.Header.SalesOrderId == _editId ? "table-info" : "")">
+                    <td>@o.Header.SalesOrderId</td>
+                    <td>@o.Header.OrderDate.ToShortDateString()</td>
+                    <td>@(o.Customer?.PersonFullName ?? o.Customer?.AccountNumber)</td>
+                    <td>@o.Header.SubTotal.ToString("C")</td>
+                    <td>@o.Header.TotalDue.ToString("C")</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="() => ShowWithDetails(o)" title="Ver detalles">
+                                <span class="oi oi-eye"></span>
+                            </button>
+                            <button class="btn btn-outline-primary" @onclick="() => Edit(o)" title="Editar">
+                                <span class="oi oi-pencil"></span>
+                            </button>
+                            <button class="btn btn-outline-danger" @onclick="() => ConfirmDelete(o)" title="Eliminar">
+                                <span class="oi oi-trash"></span>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<div class="d-flex justify-content-between align-items-center">
+    <div>Total: @_total</div>
+    <div>
+        <button class="btn btn-sm btn-secondary me-2" disabled="@(_page == 1 || _loading)" @onclick="Prev">Anterior</button>
+        <span>Página @_page</span>
+        <button class="btn btn-sm btn-secondary ms-2" disabled="@(_page * _pageSize >= _total || _loading)" @onclick="Next">Siguiente</button>
+    </div>
+</div>
+
+@if (_selected != null)
+{
+    <div class="card mt-4 shadow">
+        <div class="card-header bg-info text-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <span><span class="oi oi-eye me-2"></span>Orden @_selected.Header.SalesOrderId - Cliente @(_selected.Customer?.PersonFullName ?? _selected.Customer?.AccountNumber)</span>
+                <button class="btn btn-sm btn-outline-light" @onclick="HideDetails">
+                    <span class="oi oi-x"></span>
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <strong>Fecha Orden:</strong> @_selected.Header.OrderDate.ToString("dd/MM/yyyy")
+                </div>
+                <div class="col-md-4">
+                    <strong>Subtotal:</strong> @_selected.Header.SubTotal.ToString("C")
+                </div>
+                <div class="col-md-4">
+                    <strong>Total:</strong> @_selected.Header.TotalDue.ToString("C")
+                </div>
+            </div>
+            
+            @if (_loadingDetails)
+            {
+                <div class="text-center py-3">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Cargando detalles...
+                </div>
+            }
+            else if (_selected.Details.Any())
+            {
+                <h6 class="mb-3"><span class="oi oi-list me-2"></span>Detalles de la Orden</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-center">Cantidad</th>
+                                <th class="text-end">Precio Unit.</th>
+                                <th class="text-center">Descuento</th>
+                                <th class="text-end">Total Línea</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in _selected.Details) 
+                            { 
+                                <tr>
+                                    <td>
+                                        <strong>@d.ProductName</strong><br/>
+                                        <small class="text-muted">ID: @d.ProductId</small>
+                                    </td>
+                                    <td class="text-center">@d.OrderQty</td>
+                                    <td class="text-end">@d.UnitPrice.ToString("C")</td>
+                                    <td class="text-center">@d.UnitPriceDiscount.ToString("P")</td>
+                                    <td class="text-end"><strong>@d.LineTotal?.ToString("C")</strong></td>
+                                </tr> 
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="4" class="text-end">Subtotal:</th>
+                                <th class="text-end">@_selected.Header.SubTotal.ToString("C")</th>
+                            </tr>
+                            <tr>
+                                <th colspan="4" class="text-end">Impuestos:</th>
+                                <th class="text-end">@_selected.Header.TaxAmt.ToString("C")</th>
+                            </tr>
+                            <tr>
+                                <th colspan="4" class="text-end">Envío:</th>
+                                <th class="text-end">@_selected.Header.Freight.ToString("C")</th>
+                            </tr>
+                            <tr class="table-primary">
+                                <th colspan="4" class="text-end">Total Final:</th>
+                                <th class="text-end">@_selected.Header.TotalDue.ToString("C")</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-warning">
+                    <span class="oi oi-warning me-2"></span>Esta orden no tiene detalles registrados.
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_showForm)
+{
+    <div class="card mt-4">
+        <div class="card-header bg-primary text-white py-2">
+            <span class="oi oi-@(_editId == 0 ? "plus" : "pencil")"></span> @(_editId == 0 ? "Nueva Orden" : "Editar Orden")
+        </div>
+        <div class="card-body">
+            <EditForm Model="_formModel" OnValidSubmit="Save">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                
+                <!-- Header Information -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 position-relative">
+                        <label class="form-label">Buscar Cliente</label>
+                        <input class="form-control" @bind="_customerSearch" @oninput="CustomerSearchChanged" 
+                               placeholder="Escriba al menos 2 caracteres" disabled="@(_editId!=0)" />
+                        @if(_searchingCustomers)
+                        {
+                            <div class="small text-muted mt-1">
+                                <span class="spinner-border spinner-border-sm"></span> Buscando...
+                            </div>
+                        }
+                        @if(_customerResults?.Any() == true)
+                        {
+                            <ul class="list-group position-absolute w-100 shadow" style="z-index:1000; max-height:220px; overflow:auto;">
+                                @foreach(var r in _customerResults)
+                                {
+                                    <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" 
+                                        @onclick="() => SelectCustomer(r)">
+                                        <span>@r.PersonFullName</span>
+                                        <small class="text-muted">@r.AccountNumber (ID: @r.CustomerId)</small>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if(_formModel.CustomerId > 0)
+                        {
+                            <div class="mt-1 small">
+                                Seleccionado: <strong>@(_selectedCustomerName ?? "")</strong> (ID @_formModel.CustomerId)
+                            </div>
+                        }
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Fecha Orden</label>
+                        <InputDate class="form-control" @bind-Value="_formModel.OrderDate" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Fecha Vencimiento</label>
+                        <InputDate class="form-control" @bind-Value="_formModel.DueDate" />
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <label class="form-label">Subtotal</label>
+                        <InputNumber class="form-control" @bind-Value="_formModel.SubTotal" readonly />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Tax</label>
+                        <InputNumber class="form-control" @bind-Value="_formModel.TaxAmt" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Freight</label>
+                        <InputNumber class="form-control" @bind-Value="_formModel.Freight" />
+                    </div>
+                </div>
+
+                <!-- Order Details Section -->
+                @if (_editId == 0)
+                {
+                    <div class="border rounded p-3 mb-3">
+                        <h5 class="mb-3">Detalles de la Orden</h5>
+                        
+                        <!-- Add Detail Form -->
+                        <div class="row g-3 mb-3 bg-light p-3 rounded">
+                            <div class="col-md-3">
+                                <label class="form-label">Product ID</label>
+                                <InputNumber class="form-control" @bind-Value="_newDetail.ProductId" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Cantidad</label>
+                                <InputNumber class="form-control" @bind-Value="_newDetail.OrderQty" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Precio Unitario</label>
+                                <InputNumber class="form-control" @bind-Value="_newDetail.UnitPrice" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">Descuento</label>
+                                <InputNumber class="form-control" @bind-Value="_newDetail.UnitPriceDiscount" />
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="button" class="btn btn-success btn-sm" @onclick="AddDetail">
+                                    <span class="oi oi-plus"></span> Agregar
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Details List -->
+                        @if (_orderDetails.Any())
+                        {
+                            <table class="table table-sm table-bordered">
+                                <thead class="table-secondary">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Cantidad</th>
+                                        <th>Precio Unit.</th>
+                                        <th>Descuento</th>
+                                        <th>Total Línea</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (int i = 0; i < _orderDetails.Count; i++)
+                                    {
+                                        var detail = _orderDetails[i];
+                                        var lineTotal = detail.OrderQty * detail.UnitPrice * (1 - detail.UnitPriceDiscount);
+                                        <tr>
+                                            <td>@detail.ProductId</td>
+                                            <td>@detail.OrderQty</td>
+                                            <td>@detail.UnitPrice.ToString("C")</td>
+                                            <td>@detail.UnitPriceDiscount.ToString("P")</td>
+                                            <td>@lineTotal.ToString("C")</td>
+                                            <td>
+                                                <button type="button" class="btn btn-outline-danger btn-sm" 
+                                                        @onclick="() => RemoveDetail(i)">
+                                                    <span class="oi oi-trash"></span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="text-end">
+                                <strong>Subtotal: @CalculateSubtotal().ToString("C")</strong>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-muted">No hay detalles agregados</div>
+                        }
+                    </div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success">
+                        <span class="oi oi-check"></span> Guardar
+                    </button>
+                    <button type="button" class="btn btn-secondary" @onclick="Cancel">
+                        <span class="oi oi-x"></span> Cancelar
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<ConfirmationDialog @ref="_confirmDialog" Title="Eliminar" Message="¿Confirma eliminar la orden seleccionada?" OnConfirm="Delete" />
+
+@code {
+    private List<SalesOrderCompositeDto>? _orders; 
+    int _total; 
+    int _page = 1; 
+    int _pageSize = 10; 
+    SalesOrderCompositeDto? _selected;
+    bool _loadingDetails = false;
+    private bool _loading; 
+    bool _saving; 
+    bool _showForm; 
+    int _editId; 
+    SalesOrderHeaderDto _formModel = new() { OrderDate = DateTime.UtcNow, DueDate = DateTime.UtcNow.AddDays(7) }; 
+    SalesOrderCompositeDto? _deleteTarget; 
+    ConfirmationDialog? _confirmDialog; 
+    int _retryCount;
+
+    // Customer search variables
+    private string? _customerSearch; 
+    List<CustomerBasicDto>? _customerResults; 
+    bool _searchingCustomers; 
+    string? _selectedCustomerName; 
+    CancellationTokenSource? _cts;
+
+    // Order details variables
+    private List<SalesOrderDetailCreateDto> _orderDetails = new();
+    private SalesOrderDetailCreateDto _newDetail = new();
+
+    protected override async Task OnInitializedAsync() 
+    { 
+        await Load(); 
+    }
+
+    private async Task Load() => await ExecuteWithRetry(async () => { 
+        _loading = true; 
+        var result = await SalesOrdersService.GetAsync(_page, _pageSize, false); // Siempre false, ya no necesitamos el checkbox
+        _orders = result.Items.ToList(); 
+        _total = result.Total; 
+        ToastService.Info("Órdenes actualizadas"); 
+    });
+
+    private async Task Prev() 
+    { 
+        if (_page > 1) 
+        { 
+            _page--; 
+            await Load(); 
+        } 
+    }
+
+    private async Task Next() 
+    { 
+        if (_page * _pageSize < _total) 
+        { 
+            _page++; 
+            await Load(); 
+        } 
+    }
+
+    private async Task ShowWithDetails(SalesOrderCompositeDto dto) 
+    { 
+        _loadingDetails = true;
+        _selected = dto; // Mostrar inmediatamente la orden
+        StateHasChanged(); // Forzar actualización de UI
+
+        try
+        {
+            // Cargar la orden completa con detalles
+            var orderWithDetails = await SalesOrdersService.GetByIdAsync(dto.Header.SalesOrderId);
+            if (orderWithDetails != null)
+            {
+                _selected = orderWithDetails;
+            }
+        }
+        catch (Exception ex)
+        {
+            ToastService.Error($"Error cargando detalles: {ex.Message}");
+        }
+        finally
+        {
+            _loadingDetails = false;
+        }
+    }
+
+    private void HideDetails()
+    {
+        _selected = null;
+    }
+
+    private void NewOrder() 
+    { 
+        _editId = 0; 
+        _formModel = new SalesOrderHeaderDto 
+        { 
+            OrderDate = DateTime.UtcNow, 
+            DueDate = DateTime.UtcNow.AddDays(7),
+            BillToAddressId = 1,
+            ShipToAddressId = 1,
+            ShipMethodId = 1
+        }; 
+        _customerSearch = null;
+        _customerResults = null;
+        _selectedCustomerName = null;
+        _orderDetails.Clear();
+        _newDetail = new();
+        _showForm = true; 
+    }
+
+    private void Edit(SalesOrderCompositeDto dto) 
+    { 
+        _editId = dto.Header.SalesOrderId; 
+        _formModel = dto.Header; 
+        _selectedCustomerName = dto.Customer?.PersonFullName ?? dto.Customer?.AccountNumber;
+        _customerSearch = null;
+        _customerResults = null;
+        _orderDetails.Clear(); // No editable details for now
+        _showForm = true; 
+    }
+
+    private void Cancel() 
+    { 
+        if (_saving) return; 
+        _showForm = false; 
+        _orderDetails.Clear();
+    }
+
+    private async Task CustomerSearchChanged(ChangeEventArgs e)
+    {
+        var term = _customerSearch;
+        if(string.IsNullOrWhiteSpace(term) || term.Length < 2)
+        {
+            _customerResults = null; 
+            _cts?.Cancel(); 
+            return;
+        }
+        
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource(); 
+        var token = _cts.Token;
+        _searchingCustomers = true;
+        
+        try
+        {
+            await Task.Delay(350, token);
+            var results = await SalesOrdersService.SearchCustomersAsync(term!, token);
+            _customerResults = results.ToList();
+        }
+        catch(OperationCanceledException)
+        {
+        }
+        catch(Exception ex)
+        {
+            ToastService.Error(ex.Message);
+        }
+        finally 
+        { 
+            if(!token.IsCancellationRequested) 
+                _searchingCustomers = false; 
+        }
+    }
+
+    private void SelectCustomer(CustomerBasicDto customer)
+    {
+        _formModel.CustomerId = customer.CustomerId; 
+        _selectedCustomerName = customer.PersonFullName; 
+        _customerResults = null; 
+        _customerSearch = customer.PersonFullName;
+    }
+
+    private void AddDetail()
+    {
+        if (_newDetail.ProductId > 0 && _newDetail.OrderQty > 0 && _newDetail.UnitPrice > 0)
+        {
+            _orderDetails.Add(new SalesOrderDetailCreateDto
+            {
+                ProductId = _newDetail.ProductId,
+                OrderQty = _newDetail.OrderQty,
+                UnitPrice = _newDetail.UnitPrice,
+                UnitPriceDiscount = _newDetail.UnitPriceDiscount,
+                SpecialOfferId = 1
+            });
+
+            // Update subtotal
+            _formModel.SubTotal = CalculateSubtotal();
+            
+            // Clear the form
+            _newDetail = new();
+        }
+        else
+        {
+            ToastService.Warning("Complete todos los campos del detalle");
+        }
+    }
+
+    private void RemoveDetail(int index)
+    {
+        if (index >= 0 && index < _orderDetails.Count)
+        {
+            _orderDetails.RemoveAt(index);
+            _formModel.SubTotal = CalculateSubtotal();
+        }
+    }
+
+    private decimal CalculateSubtotal()
+    {
+        return _orderDetails.Sum(d => d.OrderQty * d.UnitPrice * (1 - d.UnitPriceDiscount));
+    }
+
+    private void ConfirmDelete(SalesOrderCompositeDto dto) 
+    { 
+        _deleteTarget = dto; 
+        _confirmDialog?.Show(); 
+    }
+
+    private async Task Save() 
+    { 
+        await ExecuteWithRetry(async () => { 
+            _saving = true; 
+            if (_editId == 0) 
+            { 
+                // Create with details
+                if (_orderDetails.Any())
+                {
+                    var createDto = new SalesOrderCompositeCreateDto
+                    {
+                        Header = _formModel,
+                        Details = _orderDetails
+                    };
+                    var created = await SalesOrdersService.CreateWithDetailsAsync(createDto);
+                    if (created == null) throw new Exception("Creación fallida");
+                    ToastService.Success($"Creada orden ID {created.Header.SalesOrderId}");
+                }
+                else
+                {
+                    var created = await SalesOrdersService.CreateAsync(_formModel); 
+                    if (created == null) throw new Exception("Creación fallida"); 
+                    ToastService.Success($"Creada ID {created.SalesOrderId}"); 
+                }
+            } 
+            else 
+            { 
+                var ok = await SalesOrdersService.UpdateAsync(_editId, _formModel); 
+                if (!ok) throw new Exception("Actualización fallida"); 
+                ToastService.Success($"Actualizada ID {_editId}"); 
+            } 
+            _showForm = false; 
+            await Load(); 
+        }); 
+    }
+
+    private async Task Delete() 
+    { 
+        if (_deleteTarget == null) return; 
+        await ExecuteWithRetry(async () => { 
+            var ok = await SalesOrdersService.DeleteAsync(_deleteTarget.Header.SalesOrderId); 
+            if (!ok) throw new Exception("Eliminación fallida"); 
+            ToastService.Success($"Eliminada ID {_deleteTarget.Header.SalesOrderId}"); 
+            _deleteTarget = null; 
+            await Load(); 
+        }); 
+    }
+
+    private async Task ExecuteWithRetry(Func<Task> action) 
+    { 
+        int max = 3; 
+        int delay = 500; 
+        _retryCount = 0; 
+        while (true) 
+        { 
+            try 
+            { 
+                await action(); 
+                return; 
+            } 
+            catch (Exception ex) 
+            { 
+                _retryCount++; 
+                if (_retryCount >= max) 
+                { 
+                    ToastService.Error(ex.Message); 
+                    break; 
+                } 
+                await Task.Delay(delay); 
+                delay *= 2; 
+                ToastService.Warning("Reintentando... intento " + _retryCount); 
+            } 
+            finally 
+            { 
+                _loading = false; 
+                _saving = false; 
+            } 
+        } 
+    }
+}

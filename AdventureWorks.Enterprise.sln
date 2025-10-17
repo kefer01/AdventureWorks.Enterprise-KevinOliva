@@ -1,0 +1,37 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36310.24
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AdventureWorks.Enterprise.Api", "AdventureWorks.Enterprise.Api\AdventureWorks.Enterprise.Api.csproj", "{EF3AE4D9-D573-43E9-B310-96B9B5A5A039}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AdventureWorks.Enterprise.WebApp", "AdventureWorks.Enterprise.WebApp\AdventureWorks.Enterprise.WebApp.csproj", "{0BA04AF7-F7FB-46A9-A68D-A199B844D8AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AdventureWorks.Enterprise.Api.Tests", "AdventureWorks.Enterprise.Api.Tests\AdventureWorks.Enterprise.Api.Tests.csproj", "{4520D66A-94BB-ACCF-BD3B-7E07773CD349}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EF3AE4D9-D573-43E9-B310-96B9B5A5A039}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EF3AE4D9-D573-43E9-B310-96B9B5A5A039}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EF3AE4D9-D573-43E9-B310-96B9B5A5A039}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EF3AE4D9-D573-43E9-B310-96B9B5A5A039}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0BA04AF7-F7FB-46A9-A68D-A199B844D8AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0BA04AF7-F7FB-46A9-A68D-A199B844D8AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0BA04AF7-F7FB-46A9-A68D-A199B844D8AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0BA04AF7-F7FB-46A9-A68D-A199B844D8AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4520D66A-94BB-ACCF-BD3B-7E07773CD349}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4520D66A-94BB-ACCF-BD3B-7E07773CD349}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4520D66A-94BB-ACCF-BD3B-7E07773CD349}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4520D66A-94BB-ACCF-BD3B-7E07773CD349}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {40DBB105-1E96-4166-BBA1-52D526D0ED9A}
+	EndGlobalSection
+EndGlobal

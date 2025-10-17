@@ -1,0 +1,450 @@
+@page "/customers"
+@using Microsoft.AspNetCore.Components.Forms
+@inject ICustomersService CustomersService
+@inject IPersonsService PersonsService
+@inject IToastService ToastService
+
+<h3 class="mb-3 d-flex justify-content-between align-items-center">
+  <span><span class="oi oi-people text-primary"></span> Clientes</span>
+  <button class="btn btn-success btn-sm" @onclick="NewCustomer"><span class="oi oi-plus"></span> Nuevo</button>
+</h3>
+
+<table class="table table-striped table-hover">
+  <thead class="table-dark">
+    <tr><th>ID</th><th>Nombre Completo</th><th>Persona ID</th><th>Cuenta</th><th>Territorio</th><th></th></tr>
+  </thead>
+  <tbody>
+    @if(_loading)
+    {<tr><td colspan="6"><span class="spinner-border spinner-border-sm"></span> Cargando...</td></tr>}
+    else if(_items==null || !_items.Any())
+    {<tr><td colspan="6">Sin datos</td></tr>}
+    else
+    {
+      @foreach(var c in _items)
+      {
+        <tr class="@(c.CustomerId==_editId?"table-info":"")">
+          <td>@c.CustomerId</td>
+          <td>@(c.Person?.FullName ?? ($"{c.Person?.FirstName} {c.Person?.LastName}".Trim()) ?? "-")</td>
+          <td>@(c.Person?.BusinessEntityId.ToString() ?? "-")</td>
+          <td>@c.AccountNumber</td>
+          <td>@c.TerritoryId</td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-outline-primary" @onclick="() => Edit(c)" title="Editar"><span class="oi oi-pencil"></span></button>
+              <button class="btn btn-outline-danger" @onclick="() => ConfirmDelete(c)" title="Eliminar"><span class="oi oi-trash"></span></button>
+            </div>
+          </td>
+        </tr>
+      }
+    }
+  </tbody>
+</table>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>Total: @_total</div>
+  <div>
+    <button class="btn btn-sm btn-secondary me-2" disabled="@(_page==1 || _loading)" @onclick="Prev">Anterior</button>
+    <span>Página @_page</span>
+    <button class="btn btn-sm btn-secondary ms-2" disabled="@(_page * _pageSize >= _total || _loading)" @onclick="Next">Siguiente</button>
+  </div>
+</div>
+
+@if(_showForm)
+{
+  <div class="card shadow-sm mb-4 position-relative">
+    <div class="card-header bg-primary text-white py-2">
+      <span class="oi oi-@(_editId==0?"plus":"pencil")"></span> @(_editId==0?"Nuevo Cliente":"Editar Cliente")
+    </div>
+    <div class="card-body">
+      <EditForm Model="_formModel" OnValidSubmit="Save">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="row g-3">
+          <div class="col-md-6 position-relative">
+            <label class="form-label">Buscar Persona</label>
+            <input class="form-control" @bind="_personSearch" @oninput="PersonSearchChanged" placeholder="Escriba al menos 2 caracteres" />
+            @if(_searchingPersons)
+            {
+              <div class="small text-muted mt-1"><span class="spinner-border spinner-border-sm"></span> Buscando...</div>
+            }
+            @if(_personResults?.Any() == true)
+            {
+              <ul class="list-group position-absolute w-100 shadow" style="z-index:1000; max-height:220px; overflow:auto;">
+                @foreach(var r in _personResults)
+                {
+                  <li class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" @onclick="() => SelectPerson(r)">
+                    <span>@r.FullName</span>
+                    <small class="text-muted">@r.BusinessEntityId</small>
+                  </li>
+                }
+              </ul>
+            }
+            @if(_formModel.PersonId.HasValue)
+            {
+              <div class="mt-1 small">Seleccionado: <strong>@(_selectedPersonName ?? "")</strong> (ID @_formModel.PersonId)</div>
+            }
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Store Id</label>
+            <InputNumber class="form-control" @bind-Value="_formModel.StoreId" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Territorio Id</label>
+            <InputNumber class="form-control" @bind-Value="_formModel.TerritoryId" />
+          </div>
+        </div>
+        <div class="mt-3 d-flex justify-content-between">
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success"><span class="oi oi-check"></span> Guardar</button>
+            <button type="button" class="btn btn-secondary" @onclick="Cancel"><span class="oi oi-x"></span> Cancelar</button>
+          </div>
+          <button type="button" class="btn btn-outline-info btn-sm" @onclick="ShowCreatePersonModal">
+            <span class="oi oi-plus"></span> Crear Persona
+          </button>
+        </div>
+      </EditForm>
+    </div>
+  </div>
+}
+
+@if(_showPersonModal)
+{
+  <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-info text-white">
+          <h5 class="modal-title"><span class="oi oi-person"></span> Crear Nueva Persona</h5>
+          <button type="button" class="btn-close btn-close-white" @onclick="HideCreatePersonModal" disabled="_savingPerson"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Nombre *</label>
+              <input class="form-control" @bind="_personFormModel.FirstName" placeholder="Nombre" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Apellido *</label>
+              <input class="form-control" @bind="_personFormModel.LastName" placeholder="Apellido" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Segundo Nombre</label>
+              <input class="form-control" @bind="_personFormModel.MiddleName" placeholder="Opcional" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Título</label>
+              <select class="form-select" @bind="_personFormModel.Title">
+                <option value="">Seleccionar...</option>
+                <option value="Mr.">Mr.</option>
+                <option value="Mrs.">Mrs.</option>
+                <option value="Ms.">Ms.</option>
+                <option value="Dr.">Dr.</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Tipo de Persona</label>
+              <select class="form-select" @bind="_personFormModel.PersonType">
+                <option value="IN">Individual</option>
+                <option value="SC">Store Contact</option>
+                <option value="EM">Employee</option>
+                <option value="SP">Sales Person</option>
+                <option value="VC">Vendor Contact</option>
+                <option value="GC">General Contact</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Promoción Email</label>
+              <select class="form-select" @bind="_personFormModel.EmailPromotion">
+                <option value="0">Ninguna</option>
+                <option value="1">AdventureWorks</option>
+                <option value="2">Partners</option>
+                <option value="3">Ambos</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @onclick="HideCreatePersonModal">
+            <span class="oi oi-x"></span> Cancelar
+          </button>
+          <button type="button" class="btn btn-info" @onclick="SavePerson">
+            @if(_savingPerson)
+            {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            else
+            {
+              <span class="oi oi-check me-1"></span>
+            }
+            Crear
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<ConfirmationDialog @ref="_confirmDialog" Title="Eliminar" Message="¿Confirma eliminar el cliente seleccionado?" OnConfirm="Delete" />
+
+@code {
+  private List<CustomerDto>? _items; 
+  int _total; 
+  int _page=1; 
+  int _pageSize=10; 
+  bool _loading; 
+  bool _saving; 
+  bool _showForm; 
+  int _editId; 
+  CustomerCreateModel _formModel=new(); 
+  CustomerDto? _toDelete; 
+  ConfirmationDialog? _confirmDialog; 
+  int _retryCount;
+
+  private string? _personSearch; 
+  List<PersonDto>? _personResults; 
+  bool _searchingPersons; 
+  string? _selectedPersonName; 
+  CancellationTokenSource? _cts; 
+  bool _submitting;
+
+  private bool _showPersonModal = false;
+  private bool _savingPerson = false;
+  private PersonCreateModel _personFormModel = new();
+
+  protected override async Task OnInitializedAsync() => await Load();
+
+  private async Task Load() => await ExecuteWithRetry(async () => 
+  { 
+    _loading = true; 
+    var r = await CustomersService.GetAsync(_page, _pageSize); 
+    _items = r.Items.ToList(); 
+    _total = r.Total; 
+    ToastService.Info("Clientes actualizados"); 
+  });
+
+  private async Task Prev() 
+  { 
+    if(_page > 1) 
+    { 
+      _page--; 
+      await Load(); 
+    } 
+  }
+
+  private async Task Next() 
+  { 
+    if(_page * _pageSize < _total) 
+    { 
+      _page++; 
+      await Load(); 
+    } 
+  }
+
+  private void NewCustomer() 
+  { 
+    _editId = 0; 
+    _formModel = new(); 
+    _personSearch = null; 
+    _personResults = null; 
+    _selectedPersonName = null; 
+    _showForm = true; 
+  }
+
+  private void Edit(CustomerDto c) 
+  { 
+    _editId = c.CustomerId; 
+    _formModel = new CustomerCreateModel 
+    { 
+      PersonId = c.PersonId, 
+      StoreId = c.StoreId, 
+      TerritoryId = c.TerritoryId 
+    }; 
+    _selectedPersonName = c.Person?.FullName; 
+    _personSearch = null; 
+    _personResults = null; 
+    _showForm = true; 
+  }
+
+  private void Cancel() 
+  { 
+    if(_saving || _submitting) return; 
+    _showForm = false; 
+  }
+
+  private async Task PersonSearchChanged(ChangeEventArgs e)
+  {
+    var term = _personSearch;
+    if(string.IsNullOrWhiteSpace(term) || term.Length < 2)
+    {
+      _personResults = null; 
+      _cts?.Cancel(); 
+      return;
+    }
+    
+    _cts?.Cancel();
+    _cts = new CancellationTokenSource(); 
+    var token = _cts.Token;
+    _searchingPersons = true;
+    
+    try
+    {
+      await Task.Delay(350, token);
+      var results = await PersonsService.SearchAsync(term!, token);
+      _personResults = results.ToList();
+    }
+    catch(OperationCanceledException)
+    {
+    }
+    catch(Exception ex)
+    {
+      ToastService.Error(ex.Message);
+    }
+    finally 
+    { 
+      if(!token.IsCancellationRequested) 
+        _searchingPersons = false; 
+    }
+  }
+
+  private void SelectPerson(PersonDto p)
+  {
+    _formModel.PersonId = p.BusinessEntityId; 
+    _selectedPersonName = p.FullName; 
+    _personResults = null; 
+    _personSearch = p.FullName;
+  }
+
+  private void ShowCreatePersonModal()
+  {
+    _personFormModel = new PersonCreateModel();
+    _showPersonModal = true;
+  }
+
+  private void HideCreatePersonModal()
+  {
+    if (_savingPerson) return;
+    _showPersonModal = false;
+    _personFormModel = new PersonCreateModel();
+  }
+
+  private async Task SavePerson()
+  {
+    if (string.IsNullOrWhiteSpace(_personFormModel.FirstName) || string.IsNullOrWhiteSpace(_personFormModel.LastName))
+    {
+      ToastService.Error("Nombre y Apellido son obligatorios");
+      return;
+    }
+
+    _savingPerson = true;
+    
+    try
+    {
+      var created = await PersonsService.CreateAsync(_personFormModel);
+      if (created != null)
+      {
+        SelectPerson(created);
+        ToastService.Success($"Persona creada: {created.FullName}");
+        _showPersonModal = false;
+        _personFormModel = new PersonCreateModel();
+      }
+      else
+      {
+        ToastService.Error("Error al crear la persona");
+      }
+    }
+    catch (Exception ex)
+    {
+      ToastService.Error($"Error: {ex.Message}");
+    }
+    finally
+    {
+      _savingPerson = false;
+    }
+  }
+
+  private async Task Save() 
+  { 
+    await ExecuteWithRetry(async () => 
+    { 
+      _saving = true; 
+      _submitting = true; 
+      
+      if(_editId == 0)
+      {
+        var created = await CustomersService.CreateAsync(_formModel); 
+        if(created == null) 
+          throw new Exception("Creación fallida"); 
+        ToastService.Success($"Creado ID {created.CustomerId}"); 
+      } 
+      else 
+      { 
+        var ok = await CustomersService.UpdateAsync(_editId, new CustomerUpdateModel
+        { 
+          PersonId = _formModel.PersonId, 
+          StoreId = _formModel.StoreId, 
+          TerritoryId = _formModel.TerritoryId
+        }); 
+        if(!ok) 
+          throw new Exception("Actualización fallida"); 
+        ToastService.Success($"Actualizado ID {_editId}"); 
+      } 
+      
+      _showForm = false; 
+      await Load(); 
+    }); 
+  }
+
+  private void ConfirmDelete(CustomerDto c) 
+  { 
+    _toDelete = c; 
+    _confirmDialog?.Show(); 
+  }
+
+  private async Task Delete() 
+  { 
+    if(_toDelete == null) return; 
+    
+    await ExecuteWithRetry(async () => 
+    { 
+      var ok = await CustomersService.DeleteAsync(_toDelete.CustomerId); 
+      if(!ok) 
+        throw new Exception("Eliminación fallida"); 
+      ToastService.Success($"Eliminado ID {_toDelete.CustomerId}"); 
+      _toDelete = null; 
+      await Load(); 
+    }); 
+  }
+
+  private async Task ExecuteWithRetry(Func<Task> action)
+  {
+    int max = 3; 
+    int delay = 500; 
+    _retryCount = 0;
+    
+    while(true)
+    {
+      try
+      {
+        await action(); 
+        return;
+      }
+      catch(Exception ex)
+      {
+        _retryCount++;
+        if(_retryCount >= max)
+        {
+          ToastService.Error(ex.Message); 
+          break;
+        }
+        await Task.Delay(delay); 
+        delay *= 2; 
+        ToastService.Warning("Reintentando... intento " + _retryCount);
+      }
+      finally 
+      { 
+        _loading = false; 
+        _saving = false; 
+        _submitting = false; 
+      }
+    }
+  }
+}

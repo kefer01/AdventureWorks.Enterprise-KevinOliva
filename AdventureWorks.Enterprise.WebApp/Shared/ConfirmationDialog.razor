@@ -1,0 +1,21 @@
+@using Microsoft.AspNetCore.Components
+@if(_visible)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.4);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white py-2">
+                    <h5 class="modal-title"><span class="oi oi-warning"></span> @Title</h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p>@Message</p>
+                </div>
+                <div class="modal-footer py-2">
+                    <button class="btn btn-secondary" @onclick="Cancel"><span class="oi oi-x"></span> Cancelar</button>
+                    <button class="btn btn-danger" @onclick="Confirm"><span class="oi oi-trash"></span> Eliminar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,177 @@
+@page "/"
+@inject IProductsService ProductsService
+@inject ICustomersService CustomersService
+@inject ISalesOrdersService SalesOrdersService
+@inject IToastService ToastService
+
+<PageTitle>Dashboard</PageTitle>
+
+<h1 class="display-5 mb-4 d-flex justify-content-between align-items-center">
+    <span><span class="oi oi-dashboard text-primary"></span> Panel General</span>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="Refresh"><span class="oi oi-reload"></span> Refrescar</button>
+</h1>
+
+@if (_loading)
+{
+    <div class="text-muted"><span class="spinner-border spinner-border-sm"></span> Cargando métricas...</div>
+}
+else if (!string.IsNullOrEmpty(_error))
+{
+    <div class="alert alert-danger"><span class="oi oi-warning"></span> @_error</div>
+}
+else
+{
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm border-0 gradient-blue">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="kpi-label">Productos</div>
+                            <div class="kpi-value">@_products</div>
+                        </div>
+                        <span class="oi oi-box kpi-icon"></span>
+                    </div>
+                    <a class="stretched-link small text-white-50" href="products">Ver detalle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm border-0 gradient-green">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="kpi-label">Clientes</div>
+                            <div class="kpi-value">@_customers</div>
+                        </div>
+                        <span class="oi oi-people kpi-icon"></span>
+                    </div>
+                    <a class="stretched-link small text-white-50" href="customers">Ver detalle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm border-0 gradient-orange">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="kpi-label">Órdenes Venta</div>
+                            <div class="kpi-value">@_salesOrders</div>
+                        </div>
+                        <span class="oi oi-spreadsheet kpi-icon"></span>
+                    </div>
+                    <a class="stretched-link small text-white-50" href="salesorders">Ver detalle</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card kpi-card shadow-sm border-0 gradient-purple">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="kpi-label">Ticket Prom.</div>
+                            <div class="kpi-value">@_avgOrderDisplay</div>
+                        </div>
+                        <span class="oi oi-graph kpi-icon"></span>
+                    </div>
+                    <span class="small text-white-50">Avg TotalDue últimas 10</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm mb-4 h-100">
+                <div class="card-header bg-secondary text-white py-2">
+                    <span class="oi oi-graph"></span> Últimas 5 Órdenes
+                </div>
+                <div class="card-body p-0">
+                    @if (_recentOrders == null)
+                    {
+                        <div class="p-3 text-muted">Sin datos</div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light"><tr><th>ID</th><th>Fecha</th><th>Cliente</th><th>Total</th></tr></thead>
+                            <tbody>
+                                @foreach (var o in _recentOrders)
+                                {
+                                    <tr>
+                                        <td>@o.Header.SalesOrderId</td>
+                                        <td>@o.Header.OrderDate.ToShortDateString()</td>
+                                        <td>@o.Customer?.AccountNumber</td>
+                                        <td>@o.Header.TotalDue</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-secondary text-white py-2">
+                    <span class="oi oi-bar-chart"></span> Subtotales (Últimas 10)
+                </div>
+                <div class="card-body">
+                    @if (_recentOrdersChart == null || !_recentOrdersChart.Any())
+                    {
+                        <div class="text-muted">Sin datos suficientes</div>
+                    }
+                    else
+                    {
+                        <div class="mini-bar-grid">
+                            @foreach (var bar in _recentOrdersChart)
+                            {
+                                <div class="mini-bar" title="Orden @bar.Id - @bar.Value.ToString("C")" style="height:@bar.Percent%"></div>
+                            }
+                        </div>
+                        <div class="text-center small text-muted mt-2">Porcentaje relativo del SubTotal</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _loading = true; string? _error; int _products; int _customers; int _salesOrders; List<SalesOrderCompositeDto>? _recentOrders; string _avgOrderDisplay = "-";
+    private List<(int Id, decimal Value, int Percent)>? _recentOrdersChart;
+
+    protected override async Task OnInitializedAsync() => await LoadMetrics();
+
+    private async Task Refresh() => await LoadMetrics();
+
+    private async Task LoadMetrics()
+    {
+        _loading = true; _error = null;
+        try
+        {
+            var prod = await ProductsService.GetAsync(1, 1); _products = prod.Total;
+            var cust = await CustomersService.GetAsync(1, 1); _customers = cust.Total;
+            var so = await SalesOrdersService.GetAsync(1, 1); _salesOrders = so.Total;
+            var recent = await SalesOrdersService.GetAsync(1, 10, true);
+            _recentOrders = recent.Items.OrderByDescending(o => o.Header.OrderDate).Take(5).ToList();
+            var last10 = recent.Items.Take(10).ToList();
+            if (last10.Any())
+            {
+                var avg = last10.Average(o => (double)o.Header.TotalDue); _avgOrderDisplay = avg.ToString("C");
+                var max = last10.Max(o => o.Header.SubTotal);
+                if (max > 0)
+                {
+                    _recentOrdersChart = last10.Select(o => (o.Header.SalesOrderId, o.Header.SubTotal, (int)Math.Max(5, Math.Round((o.Header.SubTotal / max) * 100)))).ToList();
+                }
+            }
+            ToastService.Success("Dashboard actualizado");
+        }
+        catch (Exception ex)
+        {
+            _error = "Error cargando dashboard: " + ex.Message;
+            ToastService.Error(_error);
+        }
+        finally { _loading = false; }
+    }
+}

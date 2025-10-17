@@ -1,0 +1,21 @@
+﻿@inherits LayoutComponentBase
+
+<PageTitle>AdventureWorks.Enterprise.WebApp</PageTitle>
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <a href="https://docs.microsoft.com/aspnet/" target="_blank">About</a>
+            <span class="text-muted small">AdventureWorks Dashboard</span>
+        </div>
+
+        <article class="content px-4">
+            <Toasts />
+            @Body
+        </article>
+    </main>
+</div>
