@@ -158,13 +158,13 @@ jobs:
     
     steps:
     - name: Download API artifact
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v5
       with:
         name: api-artifact
         path: ./api-deploy
         
     - name: Download WebApp artifact
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v5
       with:
         name: webapp-artifact
         path: ./webapp-deploy
@@ -183,7 +183,7 @@ jobs:
     
     steps:
     - name: Download artifacts
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v5
       with:
         name: api-artifact
         path: ./deploy
