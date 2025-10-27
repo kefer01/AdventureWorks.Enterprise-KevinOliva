@@ -62,7 +62,7 @@ jobs:
         reporter: dotnet-trx
         
     - name: Upload coverage report artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v5
       with:
         name: coverage-report
         path: ./CoverageReports
@@ -88,7 +88,7 @@ jobs:
       run: dotnet publish AdventureWorks.Enterprise.Api/AdventureWorks.Enterprise.Api.csproj --configuration Release --output ./api-publish
       
     - name: Upload API artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v5
       with:
         name: api-artifact
         path: ./api-publish
@@ -114,7 +114,7 @@ jobs:
       run: dotnet publish AdventureWorks.Enterprise.WebApp/AdventureWorks.Enterprise.WebApp.csproj --configuration Release --output ./webapp-publish
       
     - name: Upload WebApp artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v5
       with:
         name: webapp-artifact
         path: ./webapp-publish
